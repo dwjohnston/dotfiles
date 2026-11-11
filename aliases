@@ -69,8 +69,8 @@ killport() {
     echo "killport: nothing listening on port $port" >&2
     return 1
   fi
-  echo "Killing $(echo $pids | tr '\n' ' ')on port $port"
-  kill "$sig" $pids
+  echo "Killing $(echo "$pids" | tr '\n' ' ')on port $port"
+  echo "$pids" | xargs kill "$sig"
 }
 
 
