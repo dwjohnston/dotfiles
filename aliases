@@ -56,4 +56,21 @@ _git_reset_to_origin() {
 grm() { _git_reset_to_origin main; }
 grmm() { _git_reset_to_origin master; }
 
+# Kill whatever is listening on a port: `killport 3000`, or `killport 3000 -9` to force.
+killport() {
+  local port=$1 sig=${2:--TERM}
+  if [ -z "$port" ]; then
+    echo "usage: killport <port> [signal, e.g. -9]" >&2
+    return 1
+  fi
+  local pids
+  pids=$(lsof -ti "tcp:$port" -sTCP:LISTEN)
+  if [ -z "$pids" ]; then
+    echo "killport: nothing listening on port $port" >&2
+    return 1
+  fi
+  echo "Killing $(echo $pids | tr '\n' ' ')on port $port"
+  kill "$sig" $pids
+}
+
 
