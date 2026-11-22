@@ -74,3 +74,37 @@ killport() {
 }
 
 
+
+# Safely remove the worktree a branch is checked out in, so you can check it
+# out here. `gwr task-3851`, or plain `gwr` right after a `git checkout <branch>`
+# that failed with "already used by worktree". Refuses if the worktree has
+# uncommitted or untracked files, or is the one you're in.
+gwr() {
+  local branch=$1
+  if [ -z "$branch" ]; then
+    branch=$(fc -ln -5 2>/dev/null | grep -E '^\s*git (checkout|switch) ' | tail -1 | awk '{print $NF}')
+  fi
+  if [ -z "$branch" ]; then
+    echo "usage: gwr <branch>  (or run it right after a failed git checkout)" >&2
+    return 1
+  fi
+
+  local wt
+  wt=$(git worktree list --porcelain | awk -v b="refs/heads/$branch" '
+    /^worktree /{p=substr($0,10)} $0=="branch "b{print p; exit}')
+  if [ -z "$wt" ]; then
+    echo "gwr: '$branch' isn't checked out in any worktree" >&2
+    return 1
+  fi
+  if [ "$wt" = "$(git rev-parse --show-toplevel)" ]; then
+    echo "gwr: '$branch' is checked out in the worktree you're in ($wt)" >&2
+    return 1
+  fi
+  if [ -n "$(git -C "$wt" status --porcelain)" ]; then
+    echo "gwr: $wt has uncommitted changes, not removing:" >&2
+    git -C "$wt" status --short >&2
+    return 1
+  fi
+
+  git worktree remove "$wt" && git worktree prune && echo "Removed worktree $wt ($branch)"
+}
